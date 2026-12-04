@@ -50,6 +50,9 @@ class Reclamacao(db.Model):
     d3_cliente_qtd = db.Column(db.Integer)
     d3_cliente_nok = db.Column(db.Integer)
     d3_concluida_em = db.Column(db.DateTime)
+    d3_acao = db.Column(db.Text)
+    d3_acao_responsavel = db.Column(db.String(120))
+    d3_acao_prazo = db.Column(db.Date)
 
     # D4 - validação (sem isso 5 Porquês é opinião)
     d4_causa_ocorrencia = db.Column(db.Text)

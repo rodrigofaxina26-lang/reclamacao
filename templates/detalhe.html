@@ -204,6 +204,8 @@
         {% if fechada %}<option selected>FECHADA</option>{% endif %}</select></label>
     {% elif tipo == 'datetime' %}
       <label>{{ rotulo }}<input type="datetime-local" name="{{ nome }}" value="{{ v|dtinput }}"></label>
+    {% elif tipo == 'date' %}
+      <label>{{ rotulo }}<input type="date" name="{{ nome }}" value="{{ v.isoformat() if v else '' }}"></label>
     {% elif tipo in ('int', 'int0') %}
       <label>{{ rotulo }}<input type="number" min="0" name="{{ nome }}" value="{{ v if v is not none }}"></label>
     {% else %}

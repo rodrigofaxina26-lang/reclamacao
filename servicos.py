@@ -1,6 +1,6 @@
 """Regras de escrita compartilhadas: lock, histórico, código, recorrência e campos por aba."""
 import threading
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import session
 from sqlalchemy import func
@@ -43,6 +43,9 @@ CAMPOS = {
         ("d3_transito_nok", "Em trânsito - NOK", "int"),
         ("d3_cliente_qtd", "No cliente - qtd. verificada", "int"),
         ("d3_cliente_nok", "No cliente - NOK", "int"),
+        ("d3_acao", "Ação de contenção", "textarea"),
+        ("d3_acao_responsavel", "Responsável", "text"),
+        ("d3_acao_prazo", "Prazo", "date"),
         ("d3_concluida_em", "Contenção concluída em", "datetime"),
     ],
     "D4": [
@@ -134,6 +137,8 @@ def converter(tipo, bruto):
         return v
     if tipo == "datetime":
         return datetime.strptime(bruto, "%Y-%m-%dT%H:%M")
+    if tipo == "date":
+        return datetime.strptime(bruto, "%Y-%m-%d").date()
     if tipo == "tri":
         return {"sim": True, "nao": False}.get(bruto)
     return bruto
@@ -146,6 +151,8 @@ def _mostrar(v):
         return "Sim" if v else "Não"
     if isinstance(v, datetime):
         return v.strftime("%d/%m/%Y %H:%M")
+    if isinstance(v, date):
+        return v.strftime("%d/%m/%Y")
     return str(v)
 
 

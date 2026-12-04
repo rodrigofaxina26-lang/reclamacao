@@ -204,6 +204,10 @@ def _gerar_corpo(rec, evidencias, raiz_static, gerado_por, etapas, pasta, pagina
     c3 = []
     if d3:
         c3.append(_tabela([[_p("Local", TXT_B), _p("Qtd. verificada", TXT_B), _p("NOK", TXT_B)]] + d3, [80, 50, 50]))
+    if rec.d3_acao or rec.d3_acao_responsavel or rec.d3_acao_prazo:
+        c3 += [Spacer(1, 2 * mm), _tabela([[_p("Ação de contenção", TXT_B), _p("Responsável", TXT_B), _p("Prazo", TXT_B)],
+               [_p(rec.d3_acao or ""), _p(rec.d3_acao_responsavel or ""),
+                _p(f"{rec.d3_acao_prazo:%d/%m/%Y}" if rec.d3_acao_prazo else "")]], [110, 40, 30])]
     if rec.d3_concluida_em:
         c3 += [Spacer(1, 2 * mm), _p(f"Contenção concluída em: {rec.d3_concluida_em:%d/%m/%Y %H:%M}")]
     secao(["D3"], "D3 · Contenção", c3)

@@ -41,6 +41,10 @@ def _migrar():
         db.session.execute(text("ALTER TABLE evidencia ADD COLUMN categoria VARCHAR(20)"))
     if "d4_comprovada_nao_deteccao" not in {r[1] for r in db.session.execute(text("PRAGMA table_info(reclamacao)"))}:
         db.session.execute(text("ALTER TABLE reclamacao ADD COLUMN d4_comprovada_nao_deteccao TEXT"))
+    rcols = {r[1] for r in db.session.execute(text("PRAGMA table_info(reclamacao)"))}
+    for col, tipo in (("d3_acao", "TEXT"), ("d3_acao_responsavel", "VARCHAR(120)"), ("d3_acao_prazo", "DATE")):
+        if col not in rcols:
+            db.session.execute(text(f"ALTER TABLE reclamacao ADD COLUMN {col} {tipo}"))
     if "d7_licoes_ok" not in {r[1] for r in db.session.execute(text("PRAGMA table_info(reclamacao)"))}:
         db.session.execute(text("ALTER TABLE reclamacao ADD COLUMN d7_licoes_ok BOOLEAN DEFAULT 0"))
         # quem já tinha escrito algo nas lições fica com a caixa marcada
