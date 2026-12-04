@@ -80,6 +80,8 @@ class Reclamacao(db.Model):
     porques = db.relationship("Porque", cascade="all, delete-orphan",
                               order_by="Porque.tipo, Porque.ordem")
     acoes = db.relationship("Acao", cascade="all, delete-orphan")
+    contencoes = db.relationship("AcaoContencao", cascade="all, delete-orphan",
+                                 order_by="(AcaoContencao.prazo, AcaoContencao.id)")
     custos = db.relationship("Custo", cascade="all, delete-orphan", order_by="Custo.data")
 
     @property
@@ -197,6 +199,15 @@ class Acao(db.Model):  # D5/D6
     responsavel = db.Column(db.String(80))
     prazo = db.Column(db.Date)
     status = db.Column(db.String(12), default="ABERTA")
+    concluida_em = db.Column(db.DateTime)
+
+
+class AcaoContencao(db.Model):  # D3: várias ações de contenção, cada uma com responsável e prazo
+    id = db.Column(db.Integer, primary_key=True)
+    reclamacao_id = db.Column(db.Integer, db.ForeignKey("reclamacao.id"), index=True)
+    descricao = db.Column(db.Text, nullable=False)
+    responsavel = db.Column(db.String(120))
+    prazo = db.Column(db.Date)
     concluida_em = db.Column(db.DateTime)
 
 

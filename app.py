@@ -45,6 +45,13 @@ def _migrar():
     for col, tipo in (("d3_acao", "TEXT"), ("d3_acao_responsavel", "VARCHAR(120)"), ("d3_acao_prazo", "DATE")):
         if col not in rcols:
             db.session.execute(text(f"ALTER TABLE reclamacao ADD COLUMN {col} {tipo}"))
+    for rid, desc, resp, prazo in db.session.execute(text(
+            "SELECT id, d3_acao, d3_acao_responsavel, d3_acao_prazo FROM reclamacao "
+            "WHERE TRIM(COALESCE(d3_acao, '')) <> '' OR TRIM(COALESCE(d3_acao_responsavel, '')) <> '' OR d3_acao_prazo IS NOT NULL")).all():
+        db.session.execute(text("INSERT INTO acao_contencao (reclamacao_id, descricao, responsavel, prazo) VALUES (:r, :d, :p, :z)"),
+                           {"r": rid, "d": desc or "(sem descrição)", "p": resp, "z": prazo})
+        db.session.execute(text("UPDATE reclamacao SET d3_acao = NULL, d3_acao_responsavel = NULL, d3_acao_prazo = NULL WHERE id = :r"),
+                           {"r": rid})
     if "d7_licoes_ok" not in {r[1] for r in db.session.execute(text("PRAGMA table_info(reclamacao)"))}:
         db.session.execute(text("ALTER TABLE reclamacao ADD COLUMN d7_licoes_ok BOOLEAN DEFAULT 0"))
         # quem já tinha escrito algo nas lições fica com a caixa marcada

@@ -22,11 +22,11 @@
     {% else %}<tr><td colspan="4" class="vazio">Nada.</td></tr>{% endfor %}</tbody></table>
   </div>
   <div>
-    <h4>Ações (D5/D6) com prazo em até 7 dias</h4>
+    <h4>Ações (D3 contenção, D5/D6) com prazo em até 7 dias</h4>
     <table class="tabela"><thead><tr><th>Reclamação</th><th>Ação</th><th>Responsável</th><th>Prazo</th></tr></thead><tbody>
     {% for x in pendencias.acoes %}<tr class="{{ 'minha' if x.minha }}">
-      <td><a href="{{ url_for('rec.detalhe', rid=x.rec.id, aba='D6') }}">{{ x.rec.codigo }}</a></td>
-      <td>{{ x.acao.descricao|truncate(70) }}</td><td>{{ x.acao.responsavel }}{{ ' (você)' if x.minha }}</td>
+      <td><a href="{{ url_for('rec.detalhe', rid=x.rec.id, aba=x.aba or 'D6') }}">{{ x.rec.codigo }}</a></td>
+      <td>{{ '[Contenção] ' if x.aba }}{{ x.acao.descricao|truncate(70) }}</td><td>{{ x.acao.responsavel }}{{ ' (você)' if x.minha }}</td>
       <td class="nowrap {{ 'atrasado' if x.dias < 0 }}">{{ x.acao.prazo.strftime('%d/%m/%Y') }}
         <span class="legenda">{{ 'vencida há %d dia(s)'|format(-x.dias) if x.dias < 0 else 'hoje' if x.dias == 0 else 'em %d dia(s)'|format(x.dias) }}</span></td></tr>
     {% else %}<tr><td colspan="4" class="vazio">Nada.</td></tr>{% endfor %}</tbody></table>

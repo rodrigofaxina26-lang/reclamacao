@@ -4,7 +4,7 @@ from datetime import datetime
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort
 
-from models import db, Reclamacao, Cliente, CausaIshikawa, Porque, Acao, CATEGORIAS_6M
+from models import db, Reclamacao, Cliente, CausaIshikawa, Porque, Acao, AcaoContencao, CATEGORIAS_6M
 from servicos import write_lock, registrar, converter, buscar_recorrencias
 
 bp = Blueprint("ana", __name__)
@@ -141,6 +141,55 @@ def porques_salvar(rid, cid, tipo):
         db.session.commit()
     flash(f"5 Porquês de {TIPOS_PORQUE[tipo].lower()} salvo.", "ok")
     return _voltar(rec, "D4", f"#causa-{c.id}")
+
+
+# ---------------- Ações de contenção (D3) ----------------
+@bp.route("/<int:rid>/contencao", methods=["POST"])
+def contencao_add(rid):
+    rec, bloqueio = _rec_editavel(rid, "D3")
+    if bloqueio:
+        return bloqueio
+    f = request.form
+    try:
+        prazo = datetime.strptime(f.get("prazo", ""), "%Y-%m-%d").date()
+    except ValueError:
+        prazo = None
+    desc, resp = f.get("descricao", "").strip(), f.get("responsavel", "").strip()
+    if not desc or not resp or not prazo:
+        flash("Preencha ação, responsável e prazo.", "erro")
+        return _voltar(rec, "D3")
+    with write_lock:
+        db.session.add(AcaoContencao(reclamacao_id=rec.id, descricao=desc, responsavel=resp, prazo=prazo))
+        registrar(rec.id, f"D3 · Ação de contenção incluída: {desc} - {resp} até {prazo:%d/%m/%Y}")
+        db.session.commit()
+    return _voltar(rec, "D3")
+
+
+@bp.route("/<int:rid>/contencao/<int:aid>/concluir", methods=["POST"])
+def contencao_concluir(rid, aid):
+    rec, bloqueio = _rec_editavel(rid, "D3")
+    if bloqueio:
+        return bloqueio
+    a = _filho(AcaoContencao, aid, rec)
+    with write_lock:
+        a.concluida_em = None if a.concluida_em else datetime.now()
+        registrar(rec.id, f"D3 · Ação de contenção '{a.descricao[:60]}': "
+                  + (f"concluída em {a.concluida_em:%d/%m/%Y %H:%M}" if a.concluida_em else "reaberta"))
+        db.session.commit()
+    return _voltar(rec, "D3")
+
+
+@bp.route("/<int:rid>/contencao/<int:aid>/excluir", methods=["POST"])
+def contencao_excluir(rid, aid):
+    rec, bloqueio = _rec_editavel(rid, "D3")
+    if bloqueio:
+        return bloqueio
+    a = _filho(AcaoContencao, aid, rec)
+    with write_lock:
+        registrar(rec.id, f"D3 · Ação de contenção excluída: {a.descricao}")
+        db.session.delete(a)
+        db.session.commit()
+    return _voltar(rec, "D3")
 
 
 # ---------------- Ações D5/D6 ----------------

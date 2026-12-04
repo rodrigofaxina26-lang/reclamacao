@@ -43,9 +43,6 @@ CAMPOS = {
         ("d3_transito_nok", "Em trânsito - NOK", "int"),
         ("d3_cliente_qtd", "No cliente - qtd. verificada", "int"),
         ("d3_cliente_nok", "No cliente - NOK", "int"),
-        ("d3_acao", "Ação de contenção", "textarea"),
-        ("d3_acao_responsavel", "Responsável", "text"),
-        ("d3_acao_prazo", "Prazo", "date"),
         ("d3_concluida_em", "Contenção concluída em", "datetime"),
     ],
     "D4": [

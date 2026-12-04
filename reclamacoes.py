@@ -117,6 +117,10 @@ def _pendencias():
             if a.status != "CONCLUIDA" and a.prazo and (a.prazo - hoje).days <= 7:
                 acoes.append({"rec": r, "acao": a, "dias": (a.prazo - hoje).days,
                               "minha": bool(primeiro_nome) and primeiro_nome in (a.responsavel or "").lower()})
+        for a in r.contencoes:
+            if not a.concluida_em and a.prazo and (a.prazo - hoje).days <= 7:
+                acoes.append({"rec": r, "acao": a, "dias": (a.prazo - hoje).days, "aba": "D3",
+                              "minha": bool(primeiro_nome) and primeiro_nome in (a.responsavel or "").lower()})
     acoes.sort(key=lambda x: (not x["minha"], x["acao"].prazo))
     # ações todas concluídas, 3+ lotes faturados depois e nenhuma reclamação nova: hora de verificar a eficácia
     prontas = []
