@@ -179,6 +179,36 @@ def contencao_concluir(rid, aid):
     return _voltar(rec, "D3")
 
 
+@bp.route("/<int:rid>/contencao/<int:aid>/editar", methods=["POST"])
+def contencao_editar(rid, aid):
+    rec, bloqueio = _rec_editavel(rid, "D3")
+    if bloqueio:
+        return bloqueio
+    a = _filho(AcaoContencao, aid, rec)
+    f = request.form
+    try:
+        prazo = datetime.strptime(f.get("prazo", ""), "%Y-%m-%d").date()
+    except ValueError:
+        prazo = None
+    try:
+        concluida = converter("datetime", f.get("concluida_em"))
+    except ValueError:
+        concluida = a.concluida_em
+    desc, resp = f.get("descricao", "").strip(), f.get("responsavel", "").strip()
+    if not desc or not resp or not prazo:
+        flash("Preencha ação, responsável e prazo.", "erro")
+        return _voltar(rec, "D3")
+    antes = (a.descricao, a.responsavel, a.prazo, a.concluida_em)
+    with write_lock:
+        a.descricao, a.responsavel, a.prazo, a.concluida_em = desc, resp, prazo, concluida
+        if antes != (desc, resp, prazo, concluida):
+            fmt = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "aberta"
+            registrar(rec.id, f"D3 · Ação de contenção editada: '{antes[0]}' - {antes[1]} até {antes[2]:%d/%m/%Y} ({fmt(antes[3])})"
+                      f" → '{desc}' - {resp} até {prazo:%d/%m/%Y} ({fmt(concluida)})")
+        db.session.commit()
+    return _voltar(rec, "D3")
+
+
 @bp.route("/<int:rid>/contencao/<int:aid>/excluir", methods=["POST"])
 def contencao_excluir(rid, aid):
     rec, bloqueio = _rec_editavel(rid, "D3")

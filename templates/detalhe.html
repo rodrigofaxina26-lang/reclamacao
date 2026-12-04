@@ -187,10 +187,20 @@
     <td>{% if a.concluida_em %}<span class="sem sem-verde">concluída {{ a.concluida_em|dt }}</span>
         {% elif a.prazo and a.prazo < hoje %}<span class="sem sem-vermelho">atrasada</span>{% else %}aberta{% endif %}</td>
     <td class="nowrap">{% if not fechada %}
+      <button type="button" class="link" onclick="var l=document.getElementById('ed-cont-{{ a.id }}'); l.hidden=!l.hidden">editar</button> ·
       <form method="post" action="{{ url_for('ana.contencao_concluir', rid=rec.id, aid=a.id) }}" class="inline">
         <button class="link">{{ 'reabrir' if a.concluida_em else 'concluída' }}</button></form> ·
       <form method="post" action="{{ url_for('ana.contencao_excluir', rid=rec.id, aid=a.id) }}" class="inline"
         onsubmit="return confirm('Excluir esta ação de contenção?')"><button class="link">excluir</button></form>{% endif %}</td></tr>
+  {% if not fechada %}<tr id="ed-cont-{{ a.id }}" hidden><td colspan="5">
+    <form method="post" action="{{ url_for('ana.contencao_editar', rid=rec.id, aid=a.id) }}" class="grade">
+      <label class="largo">Ação<textarea name="descricao" rows="2" required>{{ a.descricao }}</textarea></label>
+      <label>Responsável<input name="responsavel" value="{{ a.responsavel or '' }}" required></label>
+      <label>Prazo<input type="date" name="prazo" value="{{ a.prazo.isoformat() if a.prazo else '' }}" required></label>
+      <label>Concluída em (vazio = aberta)<input type="datetime-local" name="concluida_em" value="{{ a.concluida_em|dtinput }}"></label>
+      <div class="largo"><button>Salvar alteração</button>
+        <button type="button" class="secundario" onclick="this.closest('tr').hidden=true">Cancelar</button></div>
+    </form></td></tr>{% endif %}
   {% else %}<tr><td colspan="5" class="vazio">Nenhuma ação de contenção.</td></tr>{% endfor %}
   </tbody></table>
   {% if not fechada %}
