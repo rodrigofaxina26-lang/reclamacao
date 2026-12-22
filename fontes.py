@@ -3,7 +3,10 @@
 Cada fonte devolve {"fonte", "ok", "erro", "registros"}. Se uma tela mudar de layout ou o
 sistema estiver fora do ar, a fonte volta com ok=False e o assistente avisa - nunca inventa dado.
 Endereços ficam em instance/fontes.json (criado com os valores padrão na primeira execução).
+As planilhas "faturamento" e "planilha_nc" têm o ano no caminho: a do ano novo é achada sozinha
+a partir do caminho configurado, sem precisar editar o fontes.json na virada.
 """
+import glob
 import json
 import os
 import re
@@ -42,6 +45,48 @@ def carregar_config(instance_path):
             json.dump(PADRAO, f, ensure_ascii=False, indent=2)
     with open(caminho, encoding="utf-8") as f:
         return {**PADRAO, **json.load(f)}
+
+
+# ---------------- planilhas com o ano no caminho ----------------
+def _sem_temporarios(arquivos):
+    return [a for a in arquivos if not os.path.basename(a).startswith("~$")]
+
+
+def planilhas_faturamento(cfg):
+    """Planilhas de faturamento das pastas de cada ano (...\\2026, ...\\2027), da mais nova para a mais antiga."""
+    caminho = cfg["faturamento"]
+    pasta, nome = os.path.split(caminho)
+    base, ano = os.path.split(pasta)
+    if not re.fullmatch(r"20\d\d", ano) or not os.path.isdir(base):
+        return [caminho]
+    raiz, ext = os.path.splitext(nome)
+    achadas = []
+    for a in sorted((p for p in os.listdir(base) if re.fullmatch(r"20\d\d", p)), reverse=True):
+        exato = os.path.join(base, a, nome)
+        if os.path.isfile(exato):
+            achadas.append(exato)
+            continue
+        parecidas = _sem_temporarios(glob.glob(os.path.join(glob.escape(os.path.join(base, a, raiz)) + "*" + ext)))
+        if parecidas:
+            achadas.append(max(parecidas, key=os.path.getmtime))
+    return achadas or [caminho]
+
+
+def planilhas_nc(cfg):
+    """Planilha de reclamações de cada ano existente na pasta configurada, da mais nova para a mais antiga.
+    Vale a oficial (sem "Rev" no nome); as "Rev" são cópias e só entram se não houver a oficial."""
+    caminho = cfg["planilha_nc"]
+    pasta, nome = os.path.split(caminho)
+    if not re.search(r"20\d\d", nome):
+        return [caminho]
+    por_ano = {}
+    for a in _sem_temporarios(glob.glob(os.path.join(glob.escape(pasta), "*Gerenciamento de Reclama*Externas*.xls*"))):
+        ano = re.search(r"20\d\d", os.path.basename(a))
+        if ano:
+            por_ano.setdefault(ano.group(), []).append(a)
+    copia = lambda a: bool(re.search(r"\bRev\b", os.path.basename(a), re.I))
+    return [max(por_ano[a], key=lambda x: (not copia(x), os.path.getmtime(x)))
+            for a in sorted(por_ano, reverse=True)] or [caminho]
 
 
 # ---------------- leitura de tabelas HTML ----------------
@@ -253,25 +298,30 @@ def planilha_nc(pn, cfg):
     nome = "Planilha de NC externas"
     try:
         import openpyxl
-        wb = openpyxl.load_workbook(cfg["planilha_nc"], read_only=True, data_only=True)
         alvo, regs = pn.upper(), []
-        # aba Dados: cabeçalho na linha 5
-        ws = wb["Dados"]
-        linhas = ws.iter_rows(min_row=5, values_only=True)
-        cab = _cabecalho_dados([_txt(c) for c in next(linhas)])
-        for l in linhas:
-            d = {cab[i]: SEMAFORO.get(_txt(v), _txt(v)) for i, v in enumerate(l)
-                 if i < len(cab) and cab[i] and _txt(v)}
-            codigos = " ".join(v for k, v in d.items() if "digo" in k).upper()
-            if alvo in codigos:
-                regs.append({"aba": "Dados", **d})
-        # Planilha1: código -> modo de falha -> ação tomada
-        if "Planilha1" in wb.sheetnames:
-            for l in wb["Planilha1"].iter_rows(min_row=3, values_only=True):
-                if l and l[0] and alvo in str(l[0]).upper():
-                    regs.append({"aba": "Ações anteriores", "código": _txt(l[0]), "peça": _txt(l[1]),
-                                 "data": _txt(l[2]), "modo de falha": _txt(l[3]), "ação": _txt(l[4])})
-        wb.close()
+        for arquivo in planilhas_nc(cfg):
+            wb = openpyxl.load_workbook(arquivo, read_only=True, data_only=True)
+            novos = []
+            # aba Dados: cabeçalho na linha 5
+            ws = wb["Dados"]
+            linhas = ws.iter_rows(min_row=5, values_only=True)
+            cab = _cabecalho_dados([_txt(c) for c in next(linhas)])
+            for l in linhas:
+                d = {cab[i]: SEMAFORO.get(_txt(v), _txt(v)) for i, v in enumerate(l)
+                     if i < len(cab) and cab[i] and _txt(v)}
+                codigos = " ".join(v for k, v in d.items() if "digo" in k).upper()
+                if alvo in codigos:
+                    novos.append({"aba": "Dados", **d})
+            # Planilha1: código -> modo de falha -> ação tomada
+            if "Planilha1" in wb.sheetnames:
+                for l in wb["Planilha1"].iter_rows(min_row=3, values_only=True):
+                    if l and l[0] and alvo in str(l[0]).upper():
+                        novos.append({"aba": "Ações anteriores", "código": _txt(l[0]), "peça": _txt(l[1]),
+                                      "data": _txt(l[2]), "modo de falha": _txt(l[3]), "ação": _txt(l[4])})
+            wb.close()
+            # a planilha do ano novo pode nascer como cópia da anterior: não repete registro igual
+            ja_lidos = list(regs)
+            regs += [r for r in novos if r not in ja_lidos]
         return _resultado(nome, regs)
     except Exception as e:
         return _resultado(nome, erro=str(e))
@@ -281,26 +331,42 @@ _cache_fat = {"chave": None, "dados": {}}
 _trava_fat = threading.Lock()
 
 
+def _ler_faturamento(caminho, dados, antes_de):
+    """Soma as NFs da planilha em `dados`, só as emitidas antes de `antes_de` (None = todas).
+    Devolve a primeira data lida."""
+    import openpyxl
+    wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
+    linhas = wb["REALIZADO PROTHEUS"].iter_rows(min_row=2, values_only=True)
+    cab = [str(c or "").strip() for c in next(linhas)]
+    i_cod, i_qtd, i_nf, i_data = (cab.index(c) for c in ("D2_COD", "D2_QUANT", "D2_DOC", "D2_EMISSAO"))
+    primeira = None
+    for l in linhas:
+        if not hasattr(l[i_data], "date"):
+            continue
+        dia = l[i_data].date()
+        if antes_de and dia >= antes_de:
+            continue
+        primeira = min(primeira or dia, dia)
+        por_nf = dados.setdefault(str(l[i_cod] or "").strip().upper(), {})
+        k = (dia, str(l[i_nf]).strip())
+        por_nf[k] = por_nf.get(k, 0) + (l[i_qtd] or 0)
+    wb.close()
+    return primeira
+
+
 def nfs_da_peca(pn, cfg):
     """[(data, nf, peças)] da peça, em ordem de data. A planilha (grande) é lida uma vez e
-    guardada em memória até o arquivo mudar."""
-    caminho = cfg["faturamento"]
+    guardada em memória até o arquivo mudar. Se a do ano novo não cobrir o período do histórico,
+    completa com a do ano anterior, só com as datas que faltam (nada conta em dobro)."""
     with _trava_fat:
-        chave = (caminho, os.path.getmtime(caminho))
+        arquivos = planilhas_faturamento(cfg)
+        chave = tuple((a, os.path.getmtime(a)) for a in arquivos)
         if _cache_fat["chave"] != chave:
-            import openpyxl
-            wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
-            linhas = wb["REALIZADO PROTHEUS"].iter_rows(min_row=2, values_only=True)
-            cab = [str(c or "").strip() for c in next(linhas)]
-            i_cod, i_qtd, i_nf, i_data = (cab.index(c) for c in ("D2_COD", "D2_QUANT", "D2_DOC", "D2_EMISSAO"))
-            dados = {}
-            for l in linhas:
-                if not hasattr(l[i_data], "date"):
-                    continue
-                por_nf = dados.setdefault(str(l[i_cod] or "").strip().upper(), {})
-                k = (l[i_data].date(), str(l[i_nf]).strip())
-                por_nf[k] = por_nf.get(k, 0) + (l[i_qtd] or 0)
-            wb.close()
+            dados, primeira = {}, None
+            for caminho in arquivos:
+                primeira = _ler_faturamento(caminho, dados, primeira) or primeira
+                if primeira and primeira <= _inicio(cfg):
+                    break
             _cache_fat.update(chave=chave, dados=dados)
         return sorted((d, nf, q) for (d, nf), q in _cache_fat["dados"].get(pn.upper(), {}).items())
 
